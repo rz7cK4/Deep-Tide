@@ -352,7 +352,8 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hexRGB = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
 const mixC = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const rgb = c => `rgb(${c.map(v => Math.round(v)).join(',')})`;
+const RGB_M = new Map();
+const rgb = c => { const r = Math.round(c[0]), g2 = Math.round(c[1]), b = Math.round(c[2]); if (!(r >= 0 && r <= 255 && g2 >= 0 && g2 <= 255 && b >= 0 && b <= 255)) return `rgb(${c.map(v => Math.round(v)).join(',')})`; const k = (r << 16) | (g2 << 8) | b; let s = RGB_M.get(k); if (s === undefined) { s = `rgb(${r},${g2},${b})`; RGB_M.set(k, s); } return s; };
 function fmtOdds(n){
   if (n >= 1e15) return (n/1e15).toFixed(1) + ' quadrillion';
   if (n >= 1e12) return (n/1e12).toFixed(1) + ' trillion';
@@ -14908,7 +14909,7 @@ drawGrassMaterial = (old => function(p){ if (!POTATO) return old(p); })(drawGras
 applyRes = (old => function(){
   old();
   if (!POTATO) return;
-  DPR = Math.min(1, window.devicePixelRatio || 1) * .5;
+  DPR = Math.min(1, window.devicePixelRatio || 1) * .7;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
 })(applyRes);
 addEventListener('resize', () => { if (POTATO) applyRes(); });
@@ -17413,7 +17414,7 @@ function mBlocked(F, x, y, pad = 0){
 function segDist(x, y, a, b){ const vx = b[0] - a[0], vy = b[1] - a[1], u = clamp(((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy), 0, 1); return Math.hypot(x - a[0] - vx * u, y - a[1] - vy * u); }
 const MF = () => MFL[MINE.f || 0];
 // the grotto lake has a ragged, natural shoreline instead of an oval
-function lakeR(a){ return .93 + .06 * Math.sin(3 * a + .7) + .04 * Math.sin(5 * a + 2.1) + .025 * Math.sin(8 * a + .3); }
+function lakeR(a){ return .9 + .07 * Math.sin(2 * a + .4) + .06 * Math.sin(3 * a + .7) + .04 * Math.sin(5 * a + 2.1) + .025 * Math.sin(7 * a + 1.3); }   // lobed, not an oval
 function lakeIn(L, x, y, gx = 0, gy = 0){ const dx = (x - L.x) / (L.rx + gx), dy = (y - L.y) / (L.ry + gy); return Math.hypot(dx, dy) < lakeR(Math.atan2(dy, dx)); }
 function lakePath(c, L, gx = 0, gy = 0, jit){ c.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * Math.PI * 2, k = lakeR(a) * (jit ? 1 + (jit() - .5) * .02 : 1); c.lineTo(L.x + Math.cos(a) * (L.rx + gx) * k, L.y + Math.sin(a) * (L.ry + gy) * k); } c.closePath(); }
 
@@ -20114,7 +20115,7 @@ Object.assign(GF, {
   entry: {up: [600, 400], down: [2200, 3120], tunnel: [1330, 2880]},
   exits: [{id: 'up', x: 600, y: 352, r: 60, label: 'climb up to the Old Workings', to: 0, noDraw: true}, {id: 'down', x: 2200, y: 3196, r: 60, label: 'go down to the Hollow Ruins', to: 2, noDraw: true}],
   lake: GLAKE, river: GRIVER,
-  falls: [{x: 710, top: 1250, bot: 1420, w: 44, secret: true}, {x: 1700, top: 140, bot: 470, w: 64}],
+  falls: [{x: 710, top: 1250, bot: 1420, w: 44, secret: true}, {x: 1700, top: 140, bot: 540, w: 64}],
   ice: null, gate: null, mural: null, dead: null, noDrip: true,
   shaft: {x: 1300, y: 2930, rx: 56, ry: 22},
   lamps: [[600, 330], [1300, 380], [2470, 560], [3080, 520], [2720, 720], [2950, 880], [4330, 300], [3330, 2050], [3270, 2780], [2200, 3170], [1300, 2900], [700, 1460], [2056, 1130], [2060, 1580]],
@@ -20368,8 +20369,8 @@ function bakeGChunk(ci, cj, k){
   for (const p of GPLAT) { const b = gBox(p.pts); if (!hit([b[0], b[1], b[2], b[3] + p.raise + 20])) continue; gDrop(x, p.pts, p.raise); x.fillStyle = x.createPattern(gTex(p.mat), 'repeat'); gPath(x, p.pts); x.fill(); x.fillStyle = 'rgba(255,250,230,.05)'; gPath(x, p.pts); x.fill(); }
   for (const s of GSTAIRS) if (hit(s) && GPLAT.some(p => gIn(p.pts, (s[0] + s[2]) / 2, s[1] + 4))) gStairs(x, s);
   // water: the lake, the stream's bed, the pools and the canal
-  const water = (pathFn, deep) => { x.fillStyle = 'rgba(40,52,44,.8)'; pathFn(8); x.fill(); const g2 = x.createLinearGradient(0, Y0, 0, Y1); g2.addColorStop(0, deep ? '#0b3a4a' : '#11505c'); g2.addColorStop(1, deep ? '#072634' : '#0d3e4a'); x.fillStyle = g2; pathFn(0); x.fill(); x.strokeStyle = 'rgba(120,200,190,.22)'; x.lineWidth = 8; pathFn(-4); x.stroke(); };
-  { const L = GLAKE; if (hit([L.x - L.rx - 40, L.y - L.ry - 40, L.x + L.rx + 40, L.y + L.ry + 40])) water(gr => lakePath(x, L, gr, gr * .6), true); }
+  const water = (pathFn, deep) => { x.fillStyle = 'rgba(40,52,44,.8)'; pathFn(8); x.fill(); const g2 = x.createLinearGradient(0, 300, 0, 3000); g2.addColorStop(0, deep ? '#0b3a4a' : '#11505c'); g2.addColorStop(1, deep ? '#072634' : '#0d3e4a'); x.fillStyle = g2; pathFn(0); x.fill(); x.strokeStyle = 'rgba(120,200,190,.22)'; x.lineWidth = 8; pathFn(-4); x.stroke(); };
+  { const L = GLAKE; if (hit([L.x - L.rx * 1.12 - 40, L.y - L.ry * 1.12 - 40, L.x + L.rx * 1.12 + 40, L.y + L.ry * 1.12 + 40])) water(gr => lakePath(x, L, gr, gr * .6), true); }
   for (const p of GPOOLS) { const b = gBox(p.pts); if (hit(b)) water(gr => gPath(x, p.pts, gr), p.id === 'deeppool'); }
   { const R = GRIVER; x.lineCap = 'round'; x.lineJoin = 'round'; const rv = () => { x.beginPath(); R.pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); }; x.strokeStyle = 'rgba(40,52,44,.8)'; x.lineWidth = R.w + 16; rv(); x.stroke(); x.strokeStyle = '#11505c'; x.lineWidth = R.w; rv(); x.stroke(); x.strokeStyle = '#0b3a46'; x.lineWidth = R.w * .5; rv(); x.stroke(); }
   for (const fn of GXBAKE) fn(x, X0, Y0, X1, Y1, hit, r);
@@ -21759,7 +21760,7 @@ drawSky = (old => function(p, t){
   g.fillStyle = gr; g.fillRect(x0, y0, vw + 40, y1 - y0);
   // heavy rolls of cloud drifting across
   for (let i = 0; i < 14; i++) {
-    const cx = x0 + ((i * 337 + t * (6 + (i % 4) * 2)) % (vw + 400)) - 200, cy = y0 + 30 + (i * 53) % Math.max(40, y1 - y0 - 40), R = 70 + (i * 29) % 70;
+    const span = vw + 400, raw = i * 337 + t * (6 + (i % 4) * 2) - CAMX * .5, cx = x0 + ((raw % span) + span) % span - 200, cy = y0 + 30 + (i * 53) % Math.max(40, y1 - y0 - 40), R = 70 + (i * 29) % 70;
     const dark = c.map(v => Math.round(v * (.72 + (i % 3) * .08)));
     g.fillStyle = `rgba(${dark.join(',')},${OVC * .55})`;
     g.beginPath(); for (let k = 0; k < 5; k++) { const px = cx + (k - 2) * R * .55, py = cy + Math.sin(k * 1.7 + i) * R * .12; g.moveTo(px + R * .5, py); g.arc(px, py, R * (.42 + (k % 2) * .14), 0, Math.PI * 2); } g.fill();
@@ -22728,7 +22729,7 @@ drawDiverV2 = function(x, y, sc, D){
    changed), and the old mines reshaped: rock bulging in from the walls, timber supports, rails, steps in the floor ===== */
 
 // ---------- frame cap: Potato runs at 30 by default, anything else can pick 30 / 60 / unlimited in the options
-const fpsCap = () => OPT.fpsCap != null ? OPT.fpsCap : (POTATO ? 30 : 0);
+const fpsCap = () => OPT.fpsCap != null ? OPT.fpsCap : (POTATO || (typeof touchOn === 'function' && touchOn()) ? 30 : 0);   // phones: 30 unless you pick 60
 let FR_LAST = 0;
 frame = (old => function(now){
   const cap = fpsCap();
@@ -22739,7 +22740,7 @@ renderPanel = (old => function(){
   old();
   if (PANEL !== 'options' || document.getElementById('fpsrow')) return;
   const cur = OPT.fpsCap != null ? OPT.fpsCap : -1, b = (v, n) => `<button class="${cur === v ? '' : 'alt'}" data-a="fpscap" data-v="${v}">${n}</button>`;
-  const tb = document.querySelector('#pbody table'); const row = `<tr id="fpsrow"><td>Frame rate<div class="mut">Lower is lighter on slow computers. Auto: 30 on Potato, no cap otherwise.</div></td><td>${b(-1, 'Auto')} ${b(30, '30')} ${b(60, '60')} ${b(0, 'No cap')}</td></tr>`;
+  const tb = document.querySelector('#pbody table'); const row = `<tr id="fpsrow"><td>Frame rate<div class="mut">Lower is lighter on slow computers. Auto: 30 on phones and Potato, no cap otherwise.</div></td><td>${b(-1, 'Auto')} ${b(30, '30')} ${b(60, '60')} ${b(0, 'No cap')}</td></tr>`;
   if (tb) tb.insertAdjacentHTML('beforeend', row); else $('#pbody').insertAdjacentHTML('beforeend', `<table>${row}</table>`);
 })(renderPanel);
 $('#panel').addEventListener('click', e => { const t = e.target.closest('[data-a="fpscap"]'); if (!t) return; e.stopImmediatePropagation(); const v = +t.dataset.v; OPT.fpsCap = v < 0 ? null : v; saveOpt(); toast('Frame rate: ' + (v < 0 ? 'auto' : v ? v + ' fps' : 'no cap')); renderPanel(); }, true);
@@ -22858,11 +22859,11 @@ drawWeatherScreen = (old => function(p, t){
   const hz = g.createLinearGradient(0, 0, 0, H);
   hz.addColorStop(0, `rgba(170,150,186,${.42 * f})`); hz.addColorStop(.5, `rgba(200,184,206,${.26 * f})`); hz.addColorStop(1, `rgba(150,142,170,${.36 * f})`);
   g.fillStyle = hz; g.fillRect(0, 0, W, H);
-  const pot = typeof POTATO !== 'undefined' && POTATO, layers = pot ? [[.55, 5, 220]] : [[.35, 6, 300], [.75, 7, 230], [1.15, 6, 170]];
+  const pot = typeof POTATO !== 'undefined' && POTATO, layers = pot ? [] : [[.35, 6, 300], [.75, 7, 230], [1.15, 6, 170]];
   for (const [par, n, R] of layers) {
-    const span = W + R * 4, ox = CAMX * SC * par, oy = (VY || 0) * SC * par * .5;
+    const span = W + R * 4, ox = CAMX * SC * par, oy = (VY || 0) * SC * par, vspan = H + R * 2;
     for (let i = 0; i < n; i++) {
-      const base = i * (span / n) + (i * 97) % 60, bx = ((base + t * 10 * par - ox) % span + span) % span - R * 2, by = H * (.15 + ((i * 37) % 70) / 100) + Math.sin(t * .15 + i * 1.7) * 18 - oy % H * 0;
+      const base = i * (span / n) + (i * 97) % 60, bx = ((base + t * 10 * par - ox) % span + span) % span - R * 2, by = ((H * (.15 + ((i * 37) % 70) / 100) + Math.sin(t * .15 + i * 1.7) * 18 - oy) % vspan + vspan) % vspan - R * .5;
       const rg = g.createRadialGradient(bx, by, 10, bx, by, R);
       rg.addColorStop(0, `rgba(232,222,236,${(.22 + par * .08) * f})`); rg.addColorStop(1, 'rgba(232,222,236,0)');
       g.fillStyle = rg; g.beginPath(); g.ellipse(bx, by, R * 1.4, R * .8, 0, 0, Math.PI * 2); g.fill();
@@ -26497,7 +26498,7 @@ function canDiveNow(){
   return !inMine() && onWater() && hasBoat() && FISH_ST === 'idle';
 }
 function touchKeysHtml(K){
-  return `<div class="pm-h">On a phone or tablet</div><div class="pm-keys">${K('Thumbstick', 'touch the bottom left and drag to walk, sail or swim')}${K('Tap a person or thing', 'talk, use, open (or tap the bubble over it)')}${K('Tap the water', 'cast, then tap to strike and hold to reel')}${K('Buttons on the right', 'dive, stop fishing, stab, spear and the rest, only when you can use them')}${K('Slider on the right', 'zoom')}${K('Tap', 'go on in a talk')}</div>`;
+  return `<div class="pm-h">On a phone or tablet</div><div class="pm-keys">${K('Thumbstick', 'touch the bottom left and drag to walk, sail or swim')}${K('Tap a person or thing', 'talk, use, open (or tap the bubble over it)')}${K('Aim button', 'tap the water to place the target, press Cast to throw, Cancel to stop')}${K('Big button', 'strike when it bites, hold to reel')}${K('Buttons on the right', 'dive, stop fishing, stab, spear and the rest, only when you can use them')}${K('Slider on the right', 'zoom')}${K('Tap', 'go on in a talk')}</div>`;
 }
 
 // ---------- styles
@@ -26970,7 +26971,7 @@ $('#panel').addEventListener('click', e => {
    way, Walt's pop-ups between steps are gone, there's a Skip button, and phones get a card of touch tips the first time ===== */
 const TUT_STEPS = [
   {pc: 'Walk to the end of the dock', ph: 'Drag the thumbstick to the end of the dock', sub: 'W A S D to walk', at: () => ({x: 745, y: 548})},
-  {pc: 'Click the water to cast your line', ph: 'Press Cast, or tap the water', sub: 'stand at the edge of the dock', at: () => null},
+  {pc: 'Click the water to cast your line', ph: 'Press Aim, tap the water, then press Cast', sub: 'stand at the edge of the dock', at: () => null},
   {pc: 'Click when it bites, then hold to reel', ph: 'Tap when it bites, then hold Hold', sub: 'keep the fish inside the box', at: () => null},
   {pc: "Sell your fish to Nina at the market", ph: "Sell your fish to Nina at the market", sub: 'press E at the counter', subPh: 'tap Nina\'s counter', at: () => interAt('nina')},
   {pc: 'Talk to Gus at the boatyard', ph: 'Talk to Gus at the boatyard', sub: 'he owes Walt a favour', at: () => interAt('gus')},
@@ -27100,7 +27101,7 @@ function touchTips(){
   d.innerHTML = `<div class="c"><h3>Playing on a phone</h3>
     <div class="r"><b>🕹️</b><span>Touch the bottom left and drag to walk, sail and swim.</span></div>
     <div class="r"><b>👆</b><span>Tap a person or a thing to talk or use it, or tap the bubble under it.</span></div>
-    <div class="r"><b>🎣</b><span>The big button on the right casts, strikes and reels. Hold it to reel. You can also tap the water.</span></div>
+    <div class="r"><b>🎣</b><span>The big button on the right fishes: Aim, then tap the water to place the target, then Cast. It also strikes, and you hold it to reel. Tapping the water alone never casts.</span></div>
     <div class="r"><b>◎</b><span>Menus opens every window. The slider on the right zooms.</span></div>
     <button>Got it</button></div>`;
   d.querySelector('button').onclick = () => { d.remove(); OPT.touchTips = 1; saveOpt(); };
@@ -31960,6 +31961,944 @@ mineHookInter = (old => function(F, L){
   L.push({id: 'dlift', x: DD_CAR.x + 30, y: DD_CAR.y, r: 90, label: 'the old lift cage', fn: () => say('thal_man2', ['(A lift cage, stuck on its rail halfway down the trench. A brass plate: CORA & SONS.)', '(The cable was not cut from above. It was bitten through from below.)'])});
   L.push({id: 'dwhale', x: 1520, y: ddFloorY(1520, 900) - 40, r: 90, label: 'the whale on the floor', fn: () => say('thal_man2', ['(A whale fall. Every bone has been picked clean. Something here eats whales.)'])});
 })(mineHookInter);
+/* ===== lot L: harder fishing, night fish, weather that matters, the first snapped line is on Rita ===== */
+
+// ---------- 1. every minigame is harder: narrower zones, faster fish. Wind and storms make it worse
+const MGL_WX = {clear: 1, fog: 1, rain: 1.05, wind: 1.12, storm: 1.2};
+setupMG = (old => function(m){
+  const fresh = m && !m.setup && !m.lset;
+  old(m);
+  if (!fresh || !m || m.item) return;
+  m.lset = 1;
+  const d = 1.22 * (MGL_WX[S.wx] || 1);   // 1 = the old game
+  const nar = 1 / d, fast = 1 + (d - 1) * .7;
+  if (m.bw != null) m.bw *= nar;
+  if (m.fsp != null) m.fsp *= fast;
+  if (m.arcW != null) m.arcW *= nar;
+  if (m.spd != null) m.spd *= fast;
+  if (m.win != null) m.win *= nar;
+  if (m.bw2 != null) m.bw2 *= nar;
+  if (m.zw != null) m.zw *= nar;
+  if (m.msp != null) m.msp *= fast;
+  if (m.ptol != null) m.ptol *= nar;
+  if (m.psp != null) m.psp *= fast;
+  if (m.prog != null && !m.boss && m.prog < 1) m.prog = Math.max(.22, m.prog - .06);
+})(setupMG);
+
+// ---------- 2. fish that only bite at night or in a kind of weather
+const FISH_COND = {
+  noite: ['Midnight Surubim', 'Twilight Piraiba', 'Obsidian Pike', 'Dusk Minnow', 'Violet Surubim', 'Pale Moon Piraiba', 'Freshwater Stingray', 'Opal Tetra'],
+  chuva: ['Lightning Pintado', 'Storm Pintado', 'Storm Pirarucu', 'Thunderjaw Piraiba', 'Maelstrom Eel'],
+  neblina: ['Spectral Tambaqui', 'Ghost Tambaqui', 'Mist Arowana'],
+  vento: ['Wind Pirarara', 'Wind Perch', 'Gale Dourado']
+};
+for (const [c, names] of Object.entries(FISH_COND)) for (const n of names) {
+  const f = FISH.find(x => (x.n0 || x.n) === n && x.pool && x.pool !== 'abyss');
+  if (f) f.c = c;
+}
+// storms count as rain for the rain fish
+fishAvailable = (old => function(f){
+  if (f && f.c === 'chuva') return S.wx === 'rain' || S.wx === 'storm';
+  return old(f);
+})(fishAvailable);
+// a pool roll only draws from fish that can bite right now
+poolRoll = (old => function(area, allowed){
+  const full = POOL[area];
+  if (!full) return old(area, allowed);
+  const av = full.filter(f => fishAvailable(f));
+  if (!av.length || av.length === full.length) return old(area, allowed);
+  POOL[area] = av;
+  try { return old(area, allowed); }
+  catch (e) { POOL[area] = full; return old(area, allowed); }
+  finally { POOL[area] = full; }
+})(poolRoll);
+const COND_TXT = {noite: 'only at night', chuva: 'only in rain or storms', neblina: 'only in fog', vento: 'only in wind'};
+whereText = (old => function(f){
+  const s = old(f);
+  return f && f.pool && f.c && COND_TXT[f.c] ? s + ' · ' + COND_TXT[f.c] : s;
+})(whereText);
+
+// ---------- 3. weather changes the fishing: luck, and how fast they bite
+const WXL = {rain: ['Rain', .2], fog: ['Fog', .3], wind: ['Wind', .15], storm: ['Storm', .5]};
+luckParts = (old => function(pos){
+  const o = old(pos);
+  const w = WXL[S.wx];
+  if (w) o.add.push({src: 'event', n: w[0], v: w[1]});
+  if (isNight()) o.add.push({src: 'event', n: 'Night', v: .15});
+  return o;
+})(luckParts);
+const WX_BITE = {clear: 1, fog: 1, rain: .8, wind: .9, storm: .7};
+castLine = (old => function(aim){
+  const was = FISH_ST;
+  const r = old(aim);
+  if (was === 'idle' && FISH_ST === 'wait') FT *= (WX_BITE[S.wx] || 1) * (isNight() ? .9 : 1);
+  return r;
+})(castLine);
+let WXL_LAST = S.wx;
+setInterval(() => {
+  if (S.wx === WXL_LAST) return;
+  WXL_LAST = S.wx;
+  const tip = {rain: 'Rain: fish bite faster and the storm fish come out.', fog: 'Fog: rare fish come closer. The mist fish are out.', wind: 'Wind: fish fight harder, but the wind fish are biting.', storm: 'Storm: big luck, fast bites, and every fish fights like mad.'}[S.wx];
+  if (tip) try { toast(tip); } catch (e) {}
+}, 1500);
+
+// ---------- 4. the first snapped line: Rita fixes it for free and teaches you to look after it
+lineSnap = (old => function(){
+  const first = !S.snapTaught;
+  old();
+  if (!first) return;
+  S.snapTaught = 1; S.freeFix = 1; save();
+  try {
+    say('rita', [
+      'Snapped your line, huh? Everyone does it the first time.',
+      "This one's on me. Come by the shop and I'll fix it for free.",
+      "Look after your line. When the fish pulls hard, ease off. Don't keep forcing it while it's fighting.",
+      'A big fish on a weak rod is how lines die. A better rod holds more.',
+      'And in wind or a storm they fight harder. The next repair is C$25, so take care of it.'
+    ]);
+  } catch (e) { toast("Line snapped! Rita will fix this first one for free."); }
+})(lineSnap);
+function freeFixNow(){
+  S.freeFix = 0; S.lineBroken = false; save();
+  try { beep(660, .1); } catch (e) {}
+  toast("Rita fixes your line for free. Look after it!");
+  try { renderPanel(); } catch (e) {}
+}
+$('#panel').addEventListener('click', e => {
+  const t = e.target.closest('[data-a="repair"],[data-a="krepair"]');
+  if (!t || !S.freeFix || !S.lineBroken) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  freeFixNow();
+}, true);
+renderPanel = (old => function(){
+  const r = old.apply(this, arguments);
+  if (S.freeFix && S.lineBroken) try {
+    document.querySelectorAll('#panel [data-a="repair"],#panel [data-a="krepair"]').forEach(b => {
+      b.disabled = false;
+      b.innerHTML = b.innerHTML.replace(/C\$\s?25|\$\s?25/, 'free');
+    });
+  } catch (e) {}
+  return r;
+})(renderPanel);
+/* ===== QA pass: text that overlaps on phones, and the visual bugs from Pedro's list ===== */
+
+// ---------- 1. text overlaps
+{
+  const st = document.createElement('style');
+  st.textContent = `
+/* phone: weather row on its own line above level, xp and money, so "Low tide" no longer runs into "Level 1" */
+body.touch #hudbr{flex-wrap:wrap;justify-content:flex-end;row-gap:2px;max-width:48vw}
+body.touch #hudbr .ico{flex-basis:100%;justify-content:flex-end}
+body.touch #hudbr .lv{margin-left:auto}
+body.touch #hudbr .xp{margin:2px 0 0 0!important}
+/* the hint at the top hides while a big banner (new quest, level up) is on screen */
+body.bannering #goal{opacity:0!important;transition:opacity .2s}
+#goal{transition:opacity .3s}
+/* the use prompt stays on one line, so it can't grow up into the toast */
+#prompt{white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#hbinfo{white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
+#lucktip{max-width:min(320px,90vw)}
+/* during a minigame the use prompt hides and the toast moves up, off the minigame card */
+body.mgon #prompt{opacity:0!important}
+body.mgon #toast{bottom:auto!important;top:24%!important}
+body.mgon #hbinfo{opacity:0!important}
+`;
+  document.head.appendChild(st);
+}
+// banners can be queued, so look at the screen itself each frame
+draw = (old => function(dt){
+  const r = old(dt);
+  try { const on = !!document.querySelector('.fxbanner'), cl = document.body.classList; if (cl.contains('bannering') !== on) cl.toggle('bannering', on); const mg = !!MG; if (cl.contains('mgon') !== mg) cl.toggle('mgon', mg); } catch (e) {}
+  return r;
+})(draw);
+
+// ---------- 2. negative mutation: invert the pixels of the fish layer itself, no blend mode that can paint the whole square
+mutTint = (old => function(name, w, h, t){
+  if (name !== 'negative') return old(name, w, h, t);
+  const c = g.canvas;
+  if (!c || c.width > 512 || c.height > 512) return;
+  try {
+    const x = c.getContext('2d'), im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; }
+    x.putImageData(im, 0, 0);
+  } catch (e) {}
+})(mutTint);
+
+// ---------- 3. window lights: shops switch off one by one after closing (10pm to 11pm), homes are all dark by 11:30pm
+houseLit = (old => function(h, n){
+  if (typeof S === 'undefined' || !S || TITLE_ON) return old(h, n);
+  const hr = clock().hour, id = h.id || '', on = 17.5 + hash2(h.x * .37 + 11, h.yb * .53 + 7);
+  const home = id === 'home' || id === 'house2' || id === 'inn' || /home|cottage|house/i.test(h.name || '');
+  if (typeof SHOP_SIGN === 'object' && SHOP_SIGN[id] && !home) return hr >= on && hr < SHOP_CLOSE + hash2(h.x * .53 + 9, h.yb * .21 + 4);
+  if (hr >= 5.2 + hash2(h.x * .2 + 1, h.yb * .4 + 2) && hr < 7 && n > .25 && hash2(h.x * .9, h.yb * .3) < .5) return true;
+  return hr >= on && hr < 22 + hash2(h.x * .71 + 3, h.yb * .29 + 19) * 1.5;
+})(houseLit);
+
+// ---------- 4. Walt's ring and sparkles were drawn on top of everything, so they showed through roofs: now they go with Walt
+{
+  const hints = drawWaltHints; let now = false;
+  drawWaltHints = function(p, t){ if (now) return hints(p, t); };
+  drawWalt = (old => function(p, t){
+    const r = old(p, t);
+    if (!(typeof WALT_IN !== 'undefined' && WALT_IN)) { now = true; try { hints(p, t); } catch (e) {} finally { now = false; } }
+    return r;
+  })(drawWalt);
+}
+
+// ---------- 5. the Oracle's Font: the E only shows near its door, not across the whole temple
+mineHookInter = (old => function(F, L){
+  old(F, L);
+  for (const o of L) if (o && (o.id === 'altar' || o.id === 'temple')) o.r = Math.min(o.r || 46, 46);
+})(mineHookInter);
+
+// ---------- 6. the boat stays where you left it when you go for a swim (it was towed to the mooring)
+let LASTBOAT = null;
+boatTick = (old => function(dt){
+  try {
+    const diving = typeof DIVE !== 'undefined' && DIVE.on, inMine = typeof MINE !== 'undefined' && MINE.on;
+    if (!TITLE_ON && typeof S !== 'undefined' && !diving && !inMine && hasBoat()) {
+      if (onWater() && !P.swim && !BANIM) LASTBOAT = {x: P.x, y: P.y, face: P.face || 1};
+      else if (P.swim && !S.boatPos && LASTBOAT) S.boatPos = {x: LASTBOAT.x, y: LASTBOAT.y, face: LASTBOAT.face};
+    }
+  } catch (e) {}
+  return old(dt);
+})(boatTick);
+// after a dive from the boat you come up next to it, so the same spot is kept
+endDive = (old => function(...a){
+  const was = typeof DIVE !== 'undefined' && DIVE.on && !DIVE.cave;
+  const r = old(...a);
+  try { if (was && P.swim && hasBoat() && !S.boatPos && LASTBOAT) S.boatPos = {x: LASTBOAT.x, y: LASTBOAT.y, face: LASTBOAT.face}; } catch (e) {}
+  return r;
+})(endDive);
+
+// ---------- 7. Thalassa: in the canals you swim in your diving suit, like in the old city
+drawCaveMan = (old => function(p, t){
+  if (MINE.on && MINE.f === TFI && !MINE.sub && !MINE.tboat && tgAt(MINE.x, MINE.y) === 8) {
+    return drawDiverV2(MINE.x, MINE.y - 14, .8, {face: MINE.face || 1, kick: (MINE.walk || 0) * 1.4, vx: 0, vy: 0});
+  }
+  return old(p, t);
+})(drawCaveMan);
+/* ===== phones: tapping the screen never casts. Aim button -> tap the water to move the marker -> Cast to throw, Cancel to stop ===== */
+const AIMM = {on: false, pt: null};
+function aimDefault(){
+  if (canRecast && canRecast()) return {x: LAST_CAST.aim.x, y: LAST_CAST.aim.y};
+  const i = nearestSpot(50); if (i >= 0) return {x: SPOTS[i][0], y: SPOTS[i][1]};
+  for (const L of [120, 90, 60, 30]) for (const d of [[P.face || 1, 0], [(P.face || 1) * .7, .7], [(P.face || 1) * .7, -.7], [0, 1], [0, -1]]) {
+    const x2 = P.x + d[0] * L, y2 = P.y + d[1] * L;
+    if (inBounds(x2, y2) && !isLand(x2, y2) && !inDock(x2, y2)) return {x: x2, y: y2};
+  }
+  return {x: P.x + (P.face || 1) * 90, y: P.y};
+}
+// where the line would land: clamped to the cast range, and whether that's water
+function aimLand(pt){
+  let dx = pt.x - P.x, dy = pt.y - P.y; const d = Math.hypot(dx, dy);
+  if (d > CAST_RANGE) { dx *= CAST_RANGE / d; dy *= CAST_RANGE / d; }
+  const x = P.x + dx, y = P.y + dy;
+  return {x, y, ok: inBounds(x, y) && !isLand(x, y) && !inDock(x, y)};
+}
+function aimStart(){ AIMM.on = true; AIMM.pt = aimDefault(); try { beep(520, .05); } catch (e) {} }
+function aimStop(){ AIMM.on = false; AIMM.pt = null; }
+function aimFire(){
+  if (!AIMM.pt) return;
+  const L = aimLand(AIMM.pt);
+  if (!L.ok) return toast('Move the marker onto the water.');
+  castLine({x: L.x, y: L.y});
+  if (FISH_ST !== 'idle') aimStop();
+}
+// the big button: Aim when you can fish, Cast while aiming
+const canAimHere = () => !TITLE_ON && !MG && FISH_ST === 'idle' && !inDive() && !inMine() && !(typeof ROOM === 'object' && ROOM.on) && (onWater() || inDock(P.x, P.y)) && !cargoFull() && !P.swim;
+mainMode = (old => function(){
+  const m = old();
+  if (!touchOn()) return m;
+  if (m === 'cast' || m === 'again') return AIMM.on ? 'fire' : 'aim';
+  return m;
+})(mainMode);
+MAIN_LOOK.aim = ['🎯', 'Aim'];
+MAIN_LOOK.fire = ['🎣', 'Cast'];
+MAIN_LOOK.strike = ['❗', 'Strike!'];
+TMAIN.el.addEventListener('pointerdown', e => {
+  if (!touchOn()) return;
+  const m = mainMode();
+  if (m === 'aim') { e.stopImmediatePropagation(); e.preventDefault(); TMAIN.el.classList.add('on'); aimStart(); }
+  else if (m === 'fire') { e.stopImmediatePropagation(); e.preventDefault(); TMAIN.el.classList.add('on'); aimFire(); }
+}, true);
+// a Cancel button on the arc while aiming
+{
+  const b = {id: 'aimx', ic: '✖', n: 'Cancel', show: () => touchOn() && AIMM.on, fn: () => aimStop()};
+  const el = document.createElement('button'); el.className = 'tb'; el.hidden = true; el.innerHTML = `<b>${b.ic}</b><span></span>`; TC.btns.appendChild(el); b.el = el;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); b.fn(); });
+  const up = () => el.classList.remove('on'); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+  TBTN.unshift(b);
+}
+// taps on the screen: move the marker while aiming, otherwise never cast or strike (people and things still answer, handled before this)
+cv.addEventListener('pointerdown', e => {
+  if (!touchOn() || TITLE_ON || PANEL || DLG || MG || inDive()) return;
+  if (inMine() || (typeof ROOM === 'object' && ROOM.on)) return;
+  if (AIMM.on && FISH_ST === 'idle') {
+    const r = cv.getBoundingClientRect();
+    AIMM.pt = {x: CAMX + (e.clientX - r.left) / SC, y: VY + (e.clientY - r.top) / SC};
+    try { beep(700, .03); } catch (er) {}
+  }
+  if (FISH_ST === 'idle' || FISH_ST === 'bite') { e.stopImmediatePropagation(); e.preventDefault(); }
+}, true);
+// leave aim mode when fishing is no longer possible here (walked off, opened a menu, line out)
+draw = (old => function(dt){
+  if (AIMM.on && (!touchOn() || PANEL || !canAimHere())) aimStop();
+  return old(dt);
+})(draw);
+// the marker: a target ring where the line will land, a dotted line to it, red when it isn't water
+drawAim = (old => function(){
+  old();
+  if (!AIMM.on || !AIMM.pt) return;
+  const L = aimLand(AIMM.pt), t = performance.now() / 1000, col = L.ok ? '255,236,170' : '255,110,90';
+  g.save();
+  g.strokeStyle = `rgba(${col},.8)`; g.lineWidth = 1.6; g.setLineDash([4, 5]); g.lineDashOffset = -t * 20;
+  g.beginPath(); g.moveTo(P.x, P.y - 20); g.quadraticCurveTo((P.x + L.x) / 2, Math.min(P.y, L.y) - 50, L.x, L.y); g.stroke(); g.setLineDash([]);
+  const pul = 1.6 * (1 + .12 * Math.sin(t * 5));
+  g.strokeStyle = `rgba(${col},1)`; g.lineWidth = 2.6;
+  g.beginPath(); g.ellipse(L.x, L.y, 14 * pul, 6 * pul, 0, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 1.6; g.beginPath(); g.ellipse(L.x, L.y, 7, 3, 0, 0, Math.PI * 2); g.stroke();
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(L.x + s * 10 * pul, L.y); g.lineTo(L.x + s * 20 * pul, L.y); g.stroke(); }
+  g.restore();
+})(drawAim);
+// the hint line speaks the new way
+hudUpdate = (old => function(){
+  old();
+  if (!touchOn()) return;
+  const pr = $('#prompt'); if (!pr || pr.hidden) return;
+  const tx = pr.textContent
+    .replace('Tap the water to cast', AIMM.on ? 'Tap the water to move the target, then press Cast' : 'Press Aim to choose where to cast')
+    .replace('Tap to strike!', 'Press Strike!')
+    .replace('Tap to reel in early', 'Press Reel in to stop early');
+  if (tx !== pr.textContent) pr.textContent = tx;
+})(hudUpdate);
+/* ===== Portuguese (Brazil): the dictionary, one section per screen. English on the left exactly as the game shows it.
+   Fish and NPC names are never here, so they stay in English. Placeholders and numbers are handled by TR_PAT below ===== */
+const TR_PT = {
+  title: {
+    'DEEP TIDE': 'DEEP TIDE',
+    'a fishing game': 'um jogo de pesca',
+    'Play': 'Jogar', 'Options': 'Opções', 'Credits': 'Créditos', 'Continue': 'Continuar', 'Load': 'Carregar', 'New Game': 'Novo jogo', 'Back': 'Voltar',
+    'a game by Pedro': 'um jogo do Pedro',
+    'Space / E to continue': 'Espaço / E para continuar', 'Tap to continue': 'Toque para continuar',
+    'Walk to the end of the dock (W A S D)': 'Ande até a ponta do píer (W A S D)', 'Reel in a fish (Q or Space)': 'Puxe um peixe (Q ou Espaço)',
+    "Sell a fish at Nina's market (E)": 'Venda um peixe no mercado da Nina (E)', 'Talk to Gus at the boatyard (E)': 'Fale com o Gus no estaleiro (E)',
+    'Walk to your rowboat at the end of the dock and press E to board': 'Vá até o seu barco a remo na ponta do píer e aperte E para subir',
+    'Next': 'Próximo', 'Close': 'Fechar', 'Skip': 'Pular',
+    'Turn your phone sideways to play': 'Vire o celular de lado para jogar',
+    'Deep Tide is played lying down, like most phone games.': 'Deep Tide é jogado com o celular deitado, como a maioria dos jogos de celular.'
+  },
+  buttons: {
+    'Fish': 'Pescar', 'Inv': 'Inventário', 'Index': 'Bestiário', 'Pause': 'Pausa', 'Diary': 'Diário', 'Dive': 'Mergulhar', 'Bait': 'Isca',
+    'Skip tour': 'Pular tour', 'Gear': 'Equipamento', 'Menus': 'Menus', 'Clothes': 'Roupas', 'Feats': 'Conquistas', 'Full screen': 'Tela cheia',
+    'Fish (click)': 'Pescar (clique)'
+  },
+  hud: {
+    'Luck': 'Sorte', 'no boat yet': 'sem barco ainda', 'none': 'nenhuma',
+    'Clear': 'Céu limpo', 'Fog': 'Neblina', 'Rain': 'Chuva', 'Windy': 'Ventania', 'Storm': 'Tempestade',
+    'Low tide': 'Maré baixa', 'High tide': 'Maré alta', 'Rising tide': 'Maré subindo', 'Falling tide': 'Maré descendo',
+    'the village': 'a vila', 'golden hour': 'fim de tarde', 'morning': 'manhã', 'afternoon': 'tarde', 'night': 'noite', 'dawn': 'amanhecer', 'dusk': 'entardecer',
+    'Energy. Press H to eat from your lunchbox.': 'Energia. Aperte H para comer da sua marmita.',
+    'Energy. Press H or click here to open your lunchbox.': 'Energia. Aperte H ou clique aqui para abrir a marmita.',
+    'Explore the lake. Fish, sell, upgrade.': 'Explore o lago. Pesque, venda, melhore seu equipamento.',
+    'QUESTS': 'MISSÕES', 'hide': 'esconder', 'show': 'mostrar', 'NEW QUEST': 'NOVA MISSÃO', 'New quest': 'Nova missão',
+    'Gear box': 'Equipamento', 'No bait': 'Sem isca', 'Gear box · rod, reel, line, float': 'Caixa de equipamento · vara, molinete, linha, bóia',
+    'No bait · pick one': 'Sem isca · escolha uma', 'Unpin': 'Desafixar', 'Pin': 'Fixar'
+  },
+  tutorial: {
+    'TUTORIAL': 'TUTORIAL',
+    'Walk to the end of the dock': 'Ande até a ponta do píer', 'W A S D to walk': 'W A S D para andar',
+    'Drag the thumbstick to the end of the dock': 'Arraste o analógico até a ponta do píer', 'the stick is bottom left': 'o analógico fica no canto de baixo, à esquerda',
+    'Click the water to cast your line': 'Clique na água para lançar a linha', 'stand at the edge of the dock': 'fique na beira do píer',
+    'Press Aim, tap the water, then press Cast': 'Aperte Mirar, toque na água e depois aperte Lançar',
+    'Click when it bites, then hold to reel': 'Clique quando morder e segure para puxar',
+    'Tap when it bites, then hold Hold': 'Aperte Fisgar quando morder e segure para puxar',
+    'keep the fish inside the box': 'mantenha o peixe dentro da caixa',
+    'Sell your fish to Nina at the market': 'Venda seu peixe para a Nina no mercado', 'press E at the counter': 'aperte E no balcão', "tap Nina's counter": 'toque no balcão da Nina',
+    'Talk to Gus at the boatyard': 'Fale com o Gus no estaleiro', 'he owes Walt a favour': 'ele deve um favor ao Walt',
+    'Board your rowboat at the end of the dock': 'Suba no seu barco a remo na ponta do píer', 'walk onto it and press E': 'ande até ele e aperte E', 'walk up to it and tap it': 'chegue perto e toque nele',
+    'Tutorial complete. The lake is yours.': 'Tutorial concluído. O lago é seu.',
+    'Tutorial skipped. You have a rowboat at the dock.': 'Tutorial pulado. Seu barco a remo está no píer.',
+    'Walt left you C$100 for bait.': 'O Walt te deixou C$100 para comprar isca.',
+    'Hey, you must be the new one.': 'Opa, você deve ser o novato.', "Hey, you must be the new one. I'm Walt.": 'Opa, você deve ser o novato. Eu sou o Walt.',
+    "I'll keep it short: the list on the left says what to do and the arrow shows you where. Off you go.": 'Vou ser rápido: a lista à esquerda diz o que fazer e a seta mostra onde. Pode ir.',
+    'Walt, old fisherman': 'Walt, velho pescador', 'old fisherman': 'velho pescador'
+  },
+  phone: {
+    'Playing on a phone': 'Jogando no celular',
+    'Touch the bottom left and drag to walk, sail and swim.': 'Toque no canto de baixo, à esquerda, e arraste para andar, navegar e nadar.',
+    'Tap a person or a thing to talk or use it, or tap the bubble under it.': 'Toque numa pessoa ou objeto para falar ou usar, ou toque no balão embaixo dele.',
+    'The big button on the right fishes: Aim, then tap the water to place the target, then Cast. It also strikes, and you hold it to reel. Tapping the water alone never casts.': 'O botão grande à direita é o da pesca: aperte Mirar, toque na água para pôr o alvo e aperte Lançar. Ele também fisga, e você segura para puxar. Só tocar na água nunca lança a linha.',
+    'Menus opens every window. The slider on the right zooms.': 'Menus abre todas as janelas. A barra à direita controla o zoom.',
+    'Got it': 'Entendi',
+    'Aim': 'Mirar', 'Cast': 'Lançar', 'Cancel': 'Cancelar', 'Hold': 'Segurar', 'Spear': 'Arpão', 'Strike!': 'Fisgar!', 'Reel in': 'Puxar', 'Cast again': 'Lançar de novo',
+    'Surface': 'Subir', 'Let go': 'Soltar', 'Stop': 'Parar', 'Stab': 'Golpear', 'Climb out': 'Sair da água', 'Use': 'Usar', 'Depth': 'Profundidade',
+    'Meat': 'Carne', 'Net in': 'Recolher rede', 'Net out': 'Soltar rede', 'Eat': 'Comer',
+    'Press Aim to choose where to cast': 'Aperte Mirar para escolher onde lançar',
+    'Tap the water to move the target, then press Cast': 'Toque na água para mover o alvo e aperte Lançar',
+    'Press Strike!': 'Aperte Fisgar!', 'Press Reel in to stop early': 'Aperte Puxar para recolher antes',
+    'Move the marker onto the water.': 'Coloque o alvo na água.',
+    'Thumbstick': 'Analógico', 'Swimming': 'Nadando'
+  },
+  fishing: {
+    'Click: cast line': 'Clique: lançar a linha', 'Q: cast line': 'Q: lançar a linha', 'Q: reel in!': 'Q: puxar!', 'Click: reel in!': 'Clique: puxar!',
+    'Q: reel in early': 'Q: recolher antes', 'Click: reel in early': 'Clique: recolher antes',
+    'Cast onto the water.': 'Lance na água.', 'No open water there.': 'Não tem água livre ali.',
+    'Stand on the dock or in a boat to cast.': 'Fique no píer ou num barco para lançar.',
+    "Cargo is full. Sell at Nina's market.": 'A carga está cheia. Venda no mercado da Nina.', 'Cargo is full.': 'A carga está cheia.',
+    'Cargo is full. Sell your catch first.': 'A carga está cheia. Venda seus peixes primeiro.',
+    'Your rod is too short for deep water.': 'Sua vara é curta demais para água funda.',
+    "Your line is broken. Repair it at Rita's.": 'Sua linha arrebentou. Conserte na loja da Rita.',
+    'Your line is broken. Repair it at a tackle shop.': 'Sua linha arrebentou. Conserte numa loja de pesca.',
+    "Line snapped! Repair it at Rita's for C$25.": 'A linha arrebentou! Conserte na Rita por C$25.',
+    'Line snapped! Rita will fix this first one for free.': 'A linha arrebentou! A Rita conserta essa primeira de graça.',
+    'Rita fixes your line for free. Look after it!': 'A Rita consertou sua linha de graça. Cuide bem dela!',
+    'Line repaired.': 'Linha consertada.', 'Not enough money for the repair.': 'Dinheiro insuficiente para o conserto.',
+    'You reeled in early.': 'Você recolheu a linha antes.', 'The fish escaped...': 'O peixe escapou...', 'The fish got away...': 'O peixe fugiu...',
+    'Something huge took the line!': 'Algo enorme pegou a linha!', 'LUCKY SNIPE! The bite is locked in.': 'TIRO DE SORTE! A fisgada está garantida.',
+    'Too much tension, the fish tore free!': 'Tensão demais, o peixe se soltou!', 'Stung! Short pulls.': 'Queimou! Puxadas curtas.',
+    'The red coral is fraying your line!': 'O coral vermelho está desfiando sua linha!', 'Nothing to interact with here.': 'Não tem nada para usar aqui.',
+    'LINE TENSION': 'TENSÃO NA LINHA', 'STRIKE TIMING': 'FISGADA NO TEMPO', 'FOLLOW THE FISH': 'SIGA O PEIXE', 'RING STRIKE': 'ANEL CERTEIRO',
+    'hold Space / mouse to reel in (tension rises), let go to give line. Keep the needle in the green': 'segure Espaço, o mouse ou o botão para puxar (a tensão sobe), solte para dar linha. Mantenha o ponteiro no verde',
+    'press Space / click when the white line is inside the gold zone, the bright middle counts more': 'aperte Espaço, clique ou use o botão quando a linha branca estiver na zona dourada, o meio mais claro vale mais',
+    'press Space / click when the white ring meets the gold one': 'aperte Espaço ou clique quando o anel branco encostar no dourado',
+    'tap when the white ring meets the gold one': 'toque quando o anel branco encostar no dourado',
+    'SLACK': 'FROUXA', 'SNAP': 'ARREBENTA', 'PERFECT!': 'PERFEITO!', 'HIT!': 'ACERTOU!', 'MISS': 'ERROU', 'TOO SOON': 'CEDO DEMAIS', 'TOO LATE': 'TARDE DEMAIS',
+    'Hold Space or the mouse to push the bar right, let go to slide back': 'Segure Espaço ou o mouse para empurrar a barra para a direita, solte para ela voltar',
+    'Jellyfish: short taps only, hold too long and it stings': 'Água-viva: só toques curtos, se segurar muito ela queima',
+    'Press Space or click on green. Gold is perfect': 'Aperte Espaço ou clique no verde. O dourado é perfeito',
+    'Press the arrow the fish shows (or click that side) before the ring closes': 'Aperte a seta que o peixe mostra (ou clique daquele lado) antes do anel fechar',
+    'type the arrows with W A S D or the arrow keys before the time runs out': 'digite as setas com W A S D ou as setas do teclado antes do tempo acabar',
+    'Rain: fish bite faster and the storm fish come out.': 'Chuva: os peixes mordem mais rápido e os peixes de tempestade aparecem.',
+    'Fog: rare fish come closer. The mist fish are out.': 'Neblina: peixes raros chegam mais perto. Os peixes da névoa apareceram.',
+    'Wind: fish fight harder, but the wind fish are biting.': 'Vento: os peixes brigam mais, mas os peixes do vento estão mordendo.',
+    'Storm: big luck, fast bites, and every fish fights like mad.': 'Tempestade: muita sorte, mordida rápida, e todo peixe briga feito louco.',
+    "Snapped your line, huh? Everyone does it the first time.": 'Arrebentou a linha, né? Todo mundo faz isso na primeira vez.',
+    "This one's on me. Come by the shop and I'll fix it for free.": 'Essa é por minha conta. Passa na loja que eu conserto de graça.',
+    "Look after your line. When the fish pulls hard, ease off. Don't keep forcing it while it's fighting.": 'Cuide da sua linha. Quando o peixe puxar forte, alivia. Não fica forçando enquanto ele briga.',
+    'A big fish on a weak rod is how lines die. A better rod holds more.': 'Peixe grande em vara fraca é assim que linha morre. Uma vara melhor aguenta mais.',
+    'And in wind or a storm they fight harder. The next repair is C$25, so take care of it.': 'E no vento ou na tempestade eles brigam mais. O próximo conserto custa C$25, então cuida dela.',
+    'Common': 'Comum', 'Uncommon': 'Incomum', 'Rare': 'Raro', 'Epic': 'Épico', 'Legendary': 'Lendário', 'Mythic': 'Mítico', 'Secret': 'Secreto',
+    'only at night': 'só à noite', 'only in rain or storms': 'só com chuva ou tempestade', 'only in fog': 'só com neblina', 'only in wind': 'só com vento'
+  },
+  inventory: {
+    'Inventory': 'Inventário', 'Live bait bucket': 'Balde de isca viva',
+    '· +80% luck and 25% heavier fish while it lasts. One fish per catch.': '· +80% de sorte e peixes 25% mais pesados enquanto durar. Um peixe por fisgada.',
+    'OFF': 'DESLIGADO', 'ON': 'LIGADO', 'Your cargo is empty.': 'Sua carga está vazia.'
+  },
+  diary: {
+    'Missions': 'Missões diárias', 'Logs': 'Registros', 'Records': 'Recordes', 'Day summary': 'Resumo do dia', 'Species': 'Espécies',
+    "Today's missions": 'Missões de hoje',
+    'New missions every midnight. Collect them here. Skip a day and the streak resets. Streak:': 'Missões novas toda meia-noite. Resgate aqui. Se pular um dia, a sequência zera. Sequência:',
+    'reward: to be decided': 'recompensa: a definir', 'Quests': 'Missões', 'Bounties': 'Caçadas',
+    'Quests start and finish by themselves as you play.': 'As missões começam e terminam sozinhas enquanto você joga.',
+    'Reward:': 'Recompensa:', 'Crossing permit': 'Licença de travessia', 'page': 'página',
+    'Own a motor boat (Skiff or better)': 'Tenha um barco a motor (Skiff ou melhor)', 'Catch a fish over 5 kg': 'Pegue um peixe com mais de 5 kg',
+    'Catch an Uncommon or better fish with any mutation': 'Pegue um peixe Incomum ou melhor com qualquer mutação',
+    'The channel past the buoys is deep and the current is mean. Show me you can handle it and I\'ll get the harbour to open a gap for you.': 'O canal depois das bóias é fundo e a correnteza é brava. Me mostra que você dá conta e eu faço o porto abrir uma passagem pra você.',
+    'Beyond the Buoys': 'Além das Bóias', 'village': 'vila'
+  },
+  menu: {
+    'Paused': 'Pausado', 'Resume': 'Continuar', 'Overview': 'Resumo', 'Controls': 'Controles', 'Title screen': 'Tela inicial', 'Reset progress': 'Apagar progresso',
+    'Where you are': 'Onde você está', 'Day': 'Dia', 'Weather': 'Clima', 'Level': 'Nível', 'Money': 'Dinheiro', 'Fish caught': 'Peixes pegos',
+    'The world is stopped while this menu is open.': 'O mundo fica parado enquanto este menu está aberto.', 'Progress saves by itself.': 'O progresso salva sozinho.',
+    'Menu': 'Menu'
+  },
+  options: {
+    'Video': 'Vídeo', 'Audio': 'Áudio', 'Text & UI': 'Texto e interface', 'Graphics quality': 'Qualidade gráfica',
+    'Everything on: full resolution, soft shadows, warm light, every flower and texture, swaying trees.': 'Tudo ligado: resolução máxima, sombras suaves, luz quente, todas as flores e texturas, árvores balançando.',
+    'Ultra': 'Ultra', 'High': 'Alta', 'Normal': 'Normal', 'Low': 'Baixa', 'Potato': 'Batata',
+    'Zoom': 'Zoom', 'Mouse wheel or + and - in game, 0 goes back to normal. The camera always follows you.': 'Roda do mouse ou + e - no jogo, 0 volta ao normal. A câmera sempre te segue.',
+    'Vivid colours': 'Cores vivas', 'Bright tropical colours: turquoise water, white sand, deep blue sky': 'Cores tropicais fortes: água turquesa, areia branca, céu bem azul',
+    'Off': 'Desligado', 'On': 'Ligado', 'Fullscreen': 'Tela cheia', 'Fill the whole screen': 'Ocupar a tela toda',
+    'Weather effects': 'Efeitos de clima', 'Rain, fog and wind drawn on screen (events still happen)': 'Chuva, neblina e vento na tela (os eventos continuam acontecendo)',
+    'Motion': 'Movimento', 'Full: trees sway and clouds drift. Reduced: almost still': 'Completo: árvores balançam e nuvens passam. Reduzido: quase parado',
+    'Full': 'Completo', 'Reduced': 'Reduzido', 'Screen shake': 'Tremer a tela', 'Small shake on big bites and the boss': 'Tremidinha nas mordidas grandes e no chefe',
+    'Frame rate': 'Taxa de quadros', 'Lower is lighter on slow computers. Auto: 30 on phones and Potato, no cap otherwise.': 'Menor é mais leve em computador e celular fraco. Auto: 30 no celular e no modo Batata, sem limite nos outros.',
+    'Auto': 'Auto', 'No cap': 'Sem limite', 'Auto graphics': 'Gráficos automáticos', 'If the game keeps running slow, graphics go down a step by themselves.': 'Se o jogo ficar lento, os gráficos baixam um nível sozinhos.',
+    'FPS counter': 'Contador de FPS', 'Shows FPS: N at the top left, above the day.': 'Mostra o FPS no canto de cima, à esquerda, acima do dia.',
+    'Moody look': 'Visual sombrio', 'Painted texture, haze and a dark vignette, in the spirit of DREDGE. Off is brighter and a little faster.': 'Textura pintada, névoa e bordas escuras, no clima de DREDGE. Desligado fica mais claro e um pouco mais leve.',
+    'Settings save by themselves.': 'As configurações salvam sozinhas.',
+    'Mute everything': 'Silenciar tudo', 'Silences the whole game, your levels stay saved': 'Silencia o jogo todo, seus volumes ficam salvos',
+    'Master volume': 'Volume geral', 'Everything at once': 'Tudo de uma vez', 'Music': 'Música',
+    'A tune for each area that never repeats the same way. Turn it off to fish in silence (the abyss never has music)': 'Uma música para cada área que nunca se repete igual. Desligue para pescar em silêncio (o abismo nunca tem música)',
+    'Sound effects': 'Efeitos sonoros', 'Footsteps, the boat, casting, bites, catches, rarities, mutations, events': 'Passos, o barco, lançamento, mordidas, capturas, raridades, mutações, eventos',
+    'Ambience': 'Ambiente', 'Water, wind, rain, birds, crickets, the river, the deep': 'Água, vento, chuva, pássaros, grilos, o rio, as profundezas',
+    'Menus and voices': 'Menus e vozes', 'Buttons, shops, quests, level up and the little voices when people talk': 'Botões, lojas, missões, subir de nível e as vozinhas quando o pessoal fala',
+    'Quick settings': 'Ajustes rápidos', 'Quiet music': 'Música baixa', 'Balanced': 'Equilibrado', 'No music': 'Sem música', 'Loud': 'Alto',
+    'Sound starts after your first click or key press (the browser asks for that).': 'O som começa depois do seu primeiro clique ou tecla (o navegador exige isso).',
+    'Play a sample': 'Tocar um exemplo',
+    'Touch controls': 'Controles de toque', 'Thumbstick, buttons and zoom slider for phones and tablets. Auto turns them on by itself on a touch screen.': 'Analógico, botões e barra de zoom para celular e tablet. No Auto eles ligam sozinhos em tela de toque.',
+    'W A S D / arrows': 'W A S D / setas', 'walk or sail': 'andar ou navegar', 'cast and reel in': 'lançar e puxar', 'Space or hold mouse': 'Espaço ou segurar o mouse',
+    'keep the fish inside the green box': 'manter o peixe dentro da caixa verde', 'talk, sell, shop, sleep': 'falar, vender, comprar, dormir',
+    'inventory / index / menu': 'inventário / bestiário / menu', 'Mouse wheel or + / -': 'Roda do mouse ou + / -', 'zoom in and out (0 resets)': 'aproximar e afastar (0 volta ao normal)',
+    'Tab (or Esc)': 'Tab (ou Esc)', 'close windows': 'fechar janelas', 'Space / E / Enter': 'Espaço / E / Enter', 'continue dialogue': 'continuar a conversa',
+    'Vibration': 'Vibração', 'The phone buzzes on a bite, a rare catch and when the line is about to snap (Android).': 'O celular vibra na mordida, numa captura rara e quando a linha está quase arrebentando (Android).',
+    'Dialogue speed': 'Velocidade do diálogo', 'How fast the words appear in the chat box': 'A velocidade com que as palavras aparecem na caixa de conversa',
+    'HUD size': 'Tamanho da interface', 'Makes the buttons, bars and hotbar on screen bigger or smaller.': 'Deixa os botões, as barras e a barra de atalhos maiores ou menores.',
+    'Cutscenes': 'Cenas', 'Short scenes for a new area, a finished quest, a new boat or rod and enchanting. Off skips all of them.': 'Cenas curtas para área nova, missão concluída, barco ou vara nova e encantamento. Desligado pula todas.',
+    'Language': 'Idioma',
+    'Aim button': 'Botão Mirar', 'tap the water to place the target, press Cast to throw, Cancel to stop': 'toque na água para pôr o alvo, aperte Lançar para jogar, Cancelar para desistir',
+    'Big button': 'Botão grande', 'strike when it bites, hold to reel': 'fisgar quando morder, segurar para puxar',
+    'On a phone or tablet': 'No celular ou tablet', 'touch the bottom left and drag to walk, sail or swim': 'toque no canto de baixo, à esquerda, e arraste para andar, navegar ou nadar',
+    'Tap a person or thing': 'Toque numa pessoa ou objeto', 'talk, use, open (or tap the bubble over it)': 'falar, usar, abrir (ou toque no balão em cima)',
+    'Buttons on the right': 'Botões à direita', 'dive, stop fishing, stab, spear and the rest, only when you can use them': 'mergulhar, parar de pescar, golpear, arpão e o resto, só quando dá para usar',
+    'Slider on the right': 'Barra à direita', 'zoom': 'zoom', 'Tap': 'Toque', 'go on in a talk': 'avançar na conversa'
+  },
+  index: {
+    'West Lagoon': 'Lagoa Oeste', 'Past the Buoys': 'Depois das Bóias', 'The River': 'O Rio', 'The Abyss': 'O Abismo', 'The Deep': 'As Profundezas',
+    'The Caves': 'As Cavernas', 'Glowroot Grotto': 'Gruta Glowroot', 'Relics': 'Relíquias', 'Click a fish to see everything about it.': 'Clique num peixe para ver tudo sobre ele.'
+  },
+  lotm: {
+    'Nothing is hiding in this pool this tide.': 'Não tem nada escondido nessa poça nesta maré.',
+    'Nothing left in this pool. It fills again next low tide.': 'Não sobrou nada nessa poça. Ela enche de novo na próxima maré baixa.',
+    'The tide covers this pool. Come back at low tide.': 'A maré cobre essa poça. Volte na maré baixa.',
+    'Your bag is full.': 'Sua mochila está cheia.', 'Something moves under the rocks...': 'Alguma coisa se mexe embaixo das pedras...',
+    'It slipped back under the rocks.': 'Escapou de volta pra baixo das pedras.', 'search the rock pool': 'procurar na poça', 'Search the rock pool': 'Procurar na poça',
+    'You fished that spot out. The fish scatter somewhere else.': 'Você esgotou esse ponto. Os peixes fugiram pra outro lugar.',
+    "Luck where you're fishing": 'Sorte onde você está pescando', 'base': 'base', 'Total': 'Total',
+    'Chance per bite here': 'Chance por mordida aqui', 'the river': 'o rio', 'rod reach and ripple depth count': 'contam o alcance da vara e a profundidade da bolha',
+    'rod': 'vara', 'bait': 'isca', 'place': 'lugar', 'event': 'evento', 'gear': 'equipamento', 'ore': 'minério', 'upgrade': 'melhoria', 'trophy': 'troféu',
+    'East Lagoon': 'Lagoa Leste', 'ripple': 'bolha', 'river spot': 'ponto do rio', 'fish frenzy': 'frenesi de peixes', 'rainbow': 'arco-íris', 'blessing': 'bênção',
+    'boat lantern': 'lanterna do barco', 'trophy wall': 'parede de troféus', 'cottage trophies': 'troféus do chalé', 'Night': 'Noite',
+    'Rarity': 'Raridade', 'Mutation': 'Mutação', 'How many': 'Quantidade', 'Heaviest': 'Mais pesado', 'Worth': 'Vale',
+    '★ Unlock': '★ Destravar', '☆ Lock (never sold by sell all)': '☆ Travar (vender tudo pula ele)',
+    'Locked: sell all will skip it.': 'Travado: vender tudo vai pular ele.', 'Unlocked.': 'Destravado.',
+    'Last space in your cargo!': 'Última vaga na sua carga!'
+  },
+  town: {
+    'RODS': 'VARAS', 'FISH': 'PEIXES', 'BOATS': 'BARCOS', 'CLOTHES': 'ROUPAS', 'BOUNTIES': 'CAÇADAS', 'APPRAISER': 'AVALIADOR', 'CAFE': 'CAFÉ', 'HOME': 'CASA',
+    'boatwright': 'construtor de barcos', 'rod shop': 'loja de varas', 'fish market': 'mercado de peixe', "Rita's rod shop": 'loja de varas da Rita'
+  }
+};
+// numbers, names and amounts inside a sentence: each pattern rebuilds the sentence in Portuguese
+const TR_TIER = {Common: ['Comum', 'Comuns'], Uncommon: ['Incomum', 'Incomuns'], Rare: ['Raro', 'Raros'], Epic: ['Épico', 'Épicos'], Legendary: ['Lendário', 'Lendários'], Mythic: ['Mítico', 'Míticos'], Secret: ['Secreto', 'Secretos']};
+const TR_SIZE = {small: 'pequeno', medium: 'médio', large: 'grande', giant: 'gigante', colossal: 'colossal'};
+const TR_VAR = {normal: '', silver: 'prateado', gold: 'dourado', ruby: 'rubi', rainbow: 'arco-íris'};
+const TR_VAR_PL = {Silver: 'prateados', Gold: 'dourados', Ruby: 'rubi', Rainbow: 'arco-íris'};
+const TR_PAT = [
+  [/^Day (\d+)$/, 'Dia $1'], [/^Slot (\d)$/, 'Jogo $1'], [/^day (\d+)$/, 'dia $1'], [/^Day (\d+), (\d\d:\d\d)$/, 'Dia $1, $2'],
+  [/^Lv (\d+)$/, 'Nv $1'], [/^Level (\d+)$/, 'Nível $1'], [/^(\d+) xp to next$/, 'faltam $1 xp'],
+  [/^Level up! Lv (\d+)$/, 'Subiu de nível! Nv $1'],
+  [/^(\d+)\/(\d+) fish$/, '$1/$2 peixes'], [/^(\d+)\/(\d+) discovered$/, '$1/$2 descobertos'],
+  [/^Luck x([\d.]+)$/, 'Sorte x$1'], [/^max ([\d.]+) kg$/, 'máx. $1 kg'],
+  [/^TUTORIAL (\d+)\/(\d+)$/, 'TUTORIAL $1/$2'],
+  [/^Reach level (\d+)$/, 'Chegue ao nível $1'], [/^Catch (\d+) fish$/, 'Pegue $1 peixes'], [/^Sell C\$([\d,]+) of fish$/, 'Venda C$$$1 em peixe'],
+  [/^Catch (\d+) (Common|Uncommon|Rare|Epic|Legendary|Mythic|Secret) or better fish$/, (m, n, t) => `Pegue ${n} peixes ${TR_TIER[t][1]} ou melhores`],
+  [/^Catch an? (Common|Uncommon|Rare|Epic|Legendary|Mythic|Secret) or better fish$/, (m, t) => `Pegue um peixe ${TR_TIER[t][0]} ou melhor`],
+  [/^Catch (\d+) (Silver|Gold|Ruby|Rainbow) fish \(any kind\)$/, (m, n, v) => `Pegue ${n} peixes ${TR_VAR_PL[v]} (qualquer espécie)`],
+  [/^Catch an? (Common|Uncommon|Rare|Epic|Legendary|Mythic|Secret) or better fish with any mutation$/, (m, t) => `Pegue um peixe ${TR_TIER[t][0]} ou melhor com qualquer mutação`],
+  [/^New species! \+(\d+) xp$/, 'Espécie nova! +$1 xp'], [/^Only (\d+) spaces left in your cargo\.$/, 'Só restam $1 vagas na sua carga.'],
+  [/^reward C\$([\d,]+) \+ (\d+) xp$/, 'recompensa C$$$1 + $2 xp'],
+  [/^quests page (\d+) of (\d+)$/, 'missões página $1 de $2'],
+  [/^New quest: (.+)$/, (m, q) => 'Nova missão: ' + tr(q)],
+  [/^Weather: (.+)$/, (m, w) => 'Clima: ' + tr(w.charAt(0).toUpperCase() + w.slice(1)).toLowerCase()],
+  [/^E: (.+)$/, (m, a) => 'E: ' + trLabel(a)], [/^Talk to (.+)$/, (m, n) => 'Falar com ' + n], [/^talk to (.+)$/, (m, n) => 'falar com ' + n],
+  [/^(Common|Uncommon|Rare|Epic|Legendary|Mythic|Secret): (normal|silver|gold|ruby|rainbow) (small|medium|large|giant|colossal) (.+) · ([\d.]+) kg$/,
+    (m, t, v, s, f, kg) => `${TR_TIER[t][0]}: ${f} ${TR_SIZE[s]}${TR_VAR[v] ? ', ' + TR_VAR[v] : ''} · ${kg} kg`],
+  [/^Too heavy! The (.+) was ([\d.]+) kg and your (.+) holds ([\d.,]+) kg\. It snapped free\.$/, (m, f, kg, r, mx) => `Pesado demais! O ${f} tinha ${kg} kg e sua ${r} aguenta ${mx} kg. Ele se soltou.`],
+  [/^Found: (.+) · C\$([\d,]+)$/, (m, n, v) => `Achou: ${tr(n)} · C$${v}`],
+  [/^(.+) ran out$/, (m, b) => `Acabou: ${b}`]
+];
+/* ===== the translation engine: Portuguese by default, English in the options. Text is translated where it shows up
+   (toasts, dialogue, every window, the buttons, the canvas), so the game code keeps working in English underneath ===== */
+if (OPT.lang !== 'en' && OPT.lang !== 'pt') OPT.lang = 'pt';
+const TR_D = {}, TR_LOW = {};
+for (const sec of Object.values(TR_PT)) for (const [k, v] of Object.entries(sec)) { TR_D[k] = v; TR_LOW[k.toLowerCase()] = v; }
+const TR_MEMO = new Map();
+const trOn = () => OPT.lang === 'pt';
+// the core of a string, without the emoji in front, a key hint like " (G)" behind, or the spaces around
+const TR_EDGE = /^([^A-Za-zÀ-ÿ0-9]*?)([A-Za-zÀ-ÿ0-9].*?)(\s*\((?:[A-Z0-9]|Tab|Esc|click|Tab or Esc|Esc or Tab)\))?([\s▶◀›»→←]*)$/s;
+function trCore(s){
+  if (TR_D[s] != null) return TR_D[s];
+  for (const [re, to] of TR_PAT) { if (re.test(s)) return s.replace(re, to); }
+  // ALL CAPS: look the words up and give them back in caps
+  if (s === s.toUpperCase() && /[A-Z]{2}/.test(s) && TR_LOW[s.toLowerCase()] != null) return TR_LOW[s.toLowerCase()].toUpperCase();
+  return null;
+}
+function trRaw(s){
+  let r = trCore(s); if (r != null) return r;
+  const m = TR_EDGE.exec(s);
+  if (m && (m[1] || m[3] || m[4])) { r = trCore(m[2]); if (r != null) return m[1] + r + (m[3] || '') + (m[4] || ''); }
+  // pieces joined with a middle dot: each piece on its own (prompts, HUD lines, minigame titles)
+  if (/\s·\s/.test(s)) {
+    const parts = s.split(/(\s+·\s+)/); let any = false;
+    const out = parts.map((p, i) => { if (i % 2) return p; const t = p.trim() ? trRaw(p) : p; if (t !== p) any = true; return t; });
+    if (any) return out.join('');
+  }
+  return s;
+}
+function tr(s){
+  if (!trOn() || typeof s !== 'string' || !/[A-Za-z]/.test(s)) return s;
+  let r = TR_MEMO.get(s); if (r !== undefined) return r;
+  try { r = trRaw(s); } catch (e) { r = s; }
+  if (TR_MEMO.size > 6000) TR_MEMO.clear();
+  TR_MEMO.set(s, r); return r;
+}
+// interaction labels: "talk to Walt", "Rita's rod shop" and so on
+function trLabel(a){ const r = tr(a); if (r !== a) return r; return a; }
+
+// ---------- where text shows up
+// dialogue: the lines are translated before the typewriter starts, so it types Portuguese
+say = (old => function(who, lines, onEnd){ return old(who, trOn() && Array.isArray(lines) ? lines.map(l => tr(l)) : lines, onEnd); })(say);
+toast = (old => function(t){ return old(tr(t)); })(toast);
+// the canvas: signs, labels, minigame titles and hints
+{
+  const P2 = typeof CanvasRenderingContext2D === 'function' ? CanvasRenderingContext2D.prototype : null;
+  if (P2) {
+  for (const k of ['fillText', 'strokeText']) { const o = P2[k]; P2[k] = function(t, ...a){ return o.call(this, typeof t === 'string' ? tr(t) : t, ...a); }; }
+  const mt = P2.measureText; P2.measureText = function(t){ return mt.call(this, typeof t === 'string' ? tr(t) : t); };
+  }
+}
+// every window and button: watch the page and translate text as it appears or changes
+function trNode(n){
+  const p = n.parentNode; if (!p) return;
+  const nn = p.nodeName; if (nn === 'SCRIPT' || nn === 'STYLE' || nn === 'TEXTAREA' || (p.closest && p.closest('.notr,#dlgtext,#dt'))) return;
+  const s = n.nodeValue; if (!s || !/[A-Za-z]/.test(s)) return;
+  const lead = s.match(/^\s*/)[0], tail = s.match(/\s*$/)[0], core = s.trim();
+  const t = tr(core); if (t !== core) n.nodeValue = lead + t + tail;
+}
+function trTree(root){
+  if (!root) return;
+  if (root.nodeType === 3) return trNode(root);
+  if (root.nodeType !== 1) return;
+  const nn = root.nodeName; if (nn === 'SCRIPT' || nn === 'STYLE') return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) trNode(n);
+  if (root.querySelectorAll) for (const e of [root, ...root.querySelectorAll('[title],[placeholder]')]) {
+    if (e.title) { const t = tr(e.title); if (t !== e.title) e.title = t; }
+    if (e.placeholder) { const t = tr(e.placeholder); if (t !== e.placeholder) e.placeholder = t; }
+  }
+}
+if (typeof MutationObserver === 'function') {
+  const mo = new MutationObserver(list => {
+    if (!trOn()) return;
+    for (const m of list) {
+      if (m.type === 'characterData') trNode(m.target);
+      else for (const n of m.addedNodes) trTree(n);
+    }
+  });
+  try { mo.observe(document.body, {childList: true, subtree: true, characterData: true}); } catch (e) {}
+  if (trOn()) try { trTree(document.body); } catch (e) {}
+}
+
+// ---------- the language switch, in Options > Text & UI
+renderPanel = (old => function(){
+  const r = old.apply(this, arguments);
+  try {
+    if (PANEL === 'options' && OPT_TAB === 'text') {
+      const t = $('#pbody').querySelector('table');
+      if (t && !t.querySelector('[data-a="lang"]')) t.insertAdjacentHTML('afterbegin', `<tr><td>Language · Idioma<div class="mut notr">Português (Brasil) · English</div></td><td style="text-align:right;white-space:nowrap" class="notr"><button class="${OPT.lang === 'pt' ? '' : 'alt'}" data-a="lang" data-k="pt">Português</button> <button class="${OPT.lang === 'en' ? '' : 'alt'}" data-a="lang" data-k="en">English</button></td></tr>`);
+    }
+  } catch (e) {}
+  return r;
+})(renderPanel);
+$('#panel').addEventListener('click', e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-a="lang"]'); if (!b) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  if (OPT.lang === b.dataset.k) return;
+  OPT.lang = b.dataset.k; saveOpt();
+  try { if (S && !TITLE_ON) save(); } catch (er) {}
+  location.reload();
+}, true);
+/* ===== lighter on phones: fewer frames when nothing is happening, no text rewritten every frame, Potato keeps its colours ===== */
+
+// ---------- 1. idle frame rate: the title screen and open windows don't need 30-60 frames a second
+// (only while you're not fishing, so no timer or fight runs slower)
+let IDLE_LAST = 0;
+frame = (old => function(now){
+  let cap = 0;
+  try {
+    if (TITLE_ON) cap = 20;
+    else if (PANEL && !MG && FISH_ST === 'idle' && !(typeof DIVE !== 'undefined' && DIVE.on)) cap = PANEL === 'menu' ? 8 : 15;
+  } catch (e) {}
+  if (cap && now - IDLE_LAST < 1000 / cap - 2) { requestAnimationFrame(frame); return; }
+  IDLE_LAST = now;
+  return old(now);
+})(frame);
+// coming back to the tab: don't let the first frame jump
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { last = performance.now(); } catch (e) {} } });
+
+// ---------- 2. the touch buttons and the use bubble are built in English and compared every frame; with Portuguese on,
+// that meant rewriting and re-translating them 30 times a second. Give them the Portuguese text up front.
+for (const b of TBTN) { const o = b.n; b.n = typeof o === 'function' ? () => tr(o()) : tr(o); }
+for (const k of Object.keys(MAIN_LOOK)) MAIN_LOOK[k] = [MAIN_LOOK[k][0], tr(MAIN_LOOK[k][1])];
+tcFrame = (old => function(){
+  const ni = nearestInter;
+  nearestInter = function(){ const it = ni.apply(this, arguments); return it && trOn() ? {...it, label: tr(it.label)} : it; };
+  try { return old(); } finally { nearestInter = ni; }
+})(tcFrame);
+
+// ---------- 3. Potato: the colour grade was switched off (so colours changed). Now the same tint and vignette come from
+// two layers over the canvas that the phone's compositor blends almost for free, and the costly mood passes stay off
+{
+  const st = document.createElement('style');
+  st.textContent = `#potgrade,#potvig{position:fixed;inset:0;pointer-events:none;z-index:1;display:none}
+#potgrade{mix-blend-mode:soft-light;background:rgba(40,90,96,.16)}
+#potvig{background:radial-gradient(ellipse at 50% 55%,rgba(6,14,18,0) 45%,rgba(6,14,18,.34) 100%),linear-gradient(120deg,rgba(255,236,200,.07),rgba(255,236,200,0) 60%)}
+body.potato #potgrade,body.potato #potvig{display:block}
+body.potato #c{filter:saturate(.82)}
+body.potato.moodyon #potvig{background:radial-gradient(ellipse at 50% 48%,rgba(4,8,12,0) 38%,rgba(4,8,12,.24) 70%,rgba(4,8,12,.55) 100%),linear-gradient(115deg,rgba(255,214,160,.10),rgba(12,44,58,0) 50%,rgba(12,44,58,.38))}
+body.potato.moodyon.nightvis #potvig{background:radial-gradient(ellipse at 50% 48%,rgba(4,8,12,0) 38%,rgba(4,8,12,.3) 70%,rgba(4,8,12,.66) 100%),linear-gradient(115deg,rgba(90,110,170,.14),rgba(10,24,40,.4))}`;
+  document.head.appendChild(st);
+  try { for (const id of ['potgrade', 'potvig']) { const d = document.createElement('div'); d.id = id; cv.parentNode.insertBefore(d, cv.nextSibling); } } catch (e) {}
+}
+let POT_CL = null;
+draw = (old => function(dt){
+  if (POT_CL !== POTATO) { POT_CL = POTATO; try { document.body.classList.toggle('potato', !!POTATO); } catch (e) {} }
+  if (POTATO) try { const cl = document.body.classList, mo = OPT.moody !== false && !inMine() && !inDive(), nv = isNight(); if (cl.contains('moodyon') !== mo) cl.toggle('moodyon', mo); if (cl.contains('nightvis') !== nv) cl.toggle('nightvis', nv); } catch (e) {}
+  if (!POTATO) return old(dt);
+  // the mood overlays: brush texture, soft-light gradients and the dusk glow are the heaviest passes on a phone
+  const m = OPT.moody; OPT.moody = false;
+  try { return old(dt); } finally { OPT.moody = m; }
+})(draw);
+
+// ---------- 4. old iPhones (small screen, few cores) start on Potato the first time the game opens
+try {
+  if (!OPT.autoPotDone) {
+    OPT.autoPotDone = true;
+    const ios = /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && /Mobile/.test(navigator.userAgent));
+    const small = Math.max(screen.width, screen.height) <= 667, few = navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2;
+    if (ios && (small || few) && !POTATO) setTimeout(() => { try { setGfx('potato'); } catch (e) {} }, 300);
+    saveOpt();
+  }
+} catch (e) {}
+/* ===== lot M, part A: rock pools with a minigame and a different haul each tide, the real chance of each rarity on the
+   luck chip, common fish pay less and rare fish more, bonus xp for a new species, favourites never sold by "sell all",
+   a long press on the hotbar, a warning when the cargo is nearly full, and ripples that move and scatter ===== */
+
+// ---------- 1. economy: commons pay less, the rare tiers pay more (fish caught from now on)
+const ECO_MULT = {comum: .7, incomum: .9, raro: 1.25, epico: 1.35, lendario: 1.35, mitico: 1.3, secreto: 1.2};
+{
+  const seen = new Set();
+  const lists = [FISH, typeof DEEP_FISH !== 'undefined' ? DEEP_FISH : [], typeof CAVE_FISH !== 'undefined' ? CAVE_FISH : []];
+  for (const L of lists) for (const f of L) { if (!f || seen.has(f) || typeof f.v !== 'number') continue; seen.add(f); f.v = Math.max(1, Math.round(f.v * (ECO_MULT[f.t] || 1) * 10) / 10); }
+  for (const l of TP_LOOT) if (ECO_MULT[l.t]) l.v = l.v.map(v => Math.round(v * ECO_MULT[l.t]));
+  if (typeof CRABS !== 'undefined') for (const c of CRABS) if (c.v && ECO_MULT[c.t]) c.v = c.v.map(v => Math.round(v * ECO_MULT[c.t]));
+}
+
+// ---------- 2. rock pools: each pool holds 0 to 3 creatures a tide (often 1), and every grab is a short minigame
+const tpCap = (i, c) => { const r = hash2(i * 7.3 + 1, c * 3.1 + 5); return r < .25 ? 0 : r < .65 ? 1 : r < .9 ? 2 : 3; };
+let TP_MG = null;
+searchPool = (old => function(o){
+  if (lowTide() < .25) return old(o);
+  if (MG || FISH_ST !== 'idle') return;
+  const st = tpState(), cap1 = tpCap(o.i, st.c), n = st.n[o.i] || 0;
+  if (n >= cap1) return toast(cap1 === 0 ? 'Nothing is hiding in this pool this tide.' : 'Nothing left in this pool. It fills again next low tide.');
+  if (S.inv.length >= cap()) return toast('Your bag is full.');
+  TP_MG = o;
+  try { return old(o); } finally { TP_MG = null; }
+})(searchPool);
+tpGrab = (old => function(bonus = 0){
+  if (!TP_MG) return old(bonus);
+  const o = TP_MG;
+  let tot = TP_LOOT.reduce((a, l) => a + l.w * (l.t === 'comum' ? 1 : 1 + bonus), 0), r = Math.random() * tot, L = TP_LOOT[0];
+  for (const l of TP_LOOT) { r -= l.w * (l.t === 'comum' ? 1 : 1 + bonus); if (r <= 0) { L = l; break; } }
+  const v = Math.round(rnd(L.v[0], L.v[1])), kg = +rnd(L.kg[0], L.kg[1]).toFixed(2);
+  MG = {f: {id: 'item', n: L.n, t: L.t, v, w: [.1, .5]}, tier: L.t, item: {n: L.n, t: L.t, v}, boss: false, kind: 'hold', p: .5, vel: 0, fy: .5, tgt: .5, tt: 0,
+    prog: .35, hold: false, z: .3, sp: 1, t: 0, sure: false, lucky: false, tpool: {i: o.i, kg}};
+  CAST_XY = {x: o.x, y: o.y}; CAST_SP = -1; FISH_ST = 'mg'; BITE = 0;
+  try { setupMG(MG); const rk = (TIERS[L.t] || TIERS.comum).rank; if (MG.bw != null) MG.bw *= rk >= 2 ? .72 : .85; if (MG.fsp != null) MG.fsp *= rk >= 2 ? 1.45 : 1.2; } catch (e) {}
+  try { beep(420, .08); } catch (e) {}
+  toast('Something moves under the rocks...');
+  return true;   // the pool counts the try, caught or not
+})(tpGrab);
+// no fishing line into a rock pool
+drawLine = (old => function(t){ if (MG && MG.tpool) return; return old(t); })(drawLine);
+
+// ---------- 3. finishing a catch: rock pool weights, a first-species xp bonus, ripples that get fished out
+finishMG = (old => function(ok){
+  const m = MG, sp = CAST_SP;
+  const fishId = m && !m.item && !m.boss && m.f ? m.f.id : null, isNew = fishId && !(S.rec && S.rec[fishId]);
+  const r = old(ok);
+  try {
+    if (m && m.tpool) {
+      if (ok) { const it = S.inv[S.inv.length - 1]; if (it && it.n === m.item.n) it.kg = m.tpool.kg; }
+      else toast('It slipped back under the rocks.');
+    }
+    if (ok && isNew && S.rec && S.rec[fishId]) {
+      const rk = (TIERS[m.tier] || TIERS.comum).rank, xp = 25 + rk * 20;
+      S.xp += xp;
+      setTimeout(() => { try { toast(`New species! +${xp} xp`); } catch (e) {} }, 1400);
+    }
+    if (ok && m && !m.item && sp != null && sp >= 0 && sp < SPOTS.length && !(typeof DIVE !== 'undefined' && DIVE.on)) spotCaught(sp);
+  } catch (e) {}
+  return r;
+})(finishMG);
+
+// ---------- 4. ripples: drift to a new place every few in-game hours, and scatter after 4 to 6 catches
+const SPOT_HOME = SPOTS.map(s => [s[0], s[1]]);
+const SPOT_PERIOD = 240;   // in-game minutes
+const spotPeriod = () => Math.floor((S.t + 480) / SPOT_PERIOD);
+const SPK = [];            // scatter and arrive effects
+function spotWaterOK(x, y, k){
+  if (!inBounds(x, y) || isLand(x, y) || inDock(x, y) || (typeof inRiver === 'function' && inRiver(x))) return false;
+  if ((SPOT_HOME[k][0] > BUOY_X) !== (x > BUOY_X)) return false;
+  for (const [dx, dy] of [[40, 0], [-40, 0], [0, 26], [0, -26]]) if (isLand(x + dx, y + dy) || inDock(x + dx, y + dy)) return false;
+  return true;
+}
+function spotPlace(k, per, gen){
+  const [hx, hy] = SPOT_HOME[k];
+  for (let tr2 = 0; tr2 < 14; tr2++) {
+    const a = hash2(k * 7.1 + gen * 3.3 + tr2 * 1.7, per * 1.9 + 4) * Math.PI * 2, r = 50 + hash2(k * 2.3 + tr2, per * .7 + gen * 5.1) * 190;
+    const x = Math.round(hx + Math.cos(a) * r), y = Math.round(hy + Math.sin(a) * r * .55);
+    if (spotWaterOK(x, y, k)) return [x, y];
+  }
+  return [hx, hy];
+}
+function spotCaught(k){
+  S.spotN = S.spotN || {}; S.spotGen = S.spotGen || {};
+  const gen = S.spotGen[k] || 0, need = 4 + Math.floor(hash2(k * 3.7 + 2, gen * 1.3 + 9) * 3);
+  S.spotN[k] = (S.spotN[k] || 0) + 1;
+  if (S.spotN[k] >= need) { S.spotGen[k] = gen + 1; S.spotN[k] = 0; SPOT_SCARE = k; setTimeout(() => { try { toast('You fished that spot out. The fish scatter somewhere else.'); } catch (e) {} }, 2600); }
+}
+let SPOT_SCARE = -1, SPOT_KEY = [];
+function spotTick(){
+  if (!S || TITLE_ON) return;
+  const per = spotPeriod(), gens = S.spotGen || {};
+  for (let k = 0; k < SPOTS.length && k < SPOT_HOME.length; k++) {
+    const key = per + ':' + (gens[k] || 0);
+    if (SPOT_KEY[k] === key) continue;
+    if (SPOT_KEY[k] != null && FISH_ST !== 'idle' && CAST_SP === k && SPOT_SCARE !== k) continue;   // don't pull a ripple out from under your line
+    const [nx, ny] = spotPlace(k, per, gens[k] || 0), [ox, oy] = SPOTS[k];
+    if (SPOT_KEY[k] != null && (nx !== ox || ny !== oy)) {
+      const t0 = TIMEACC;
+      SPK.push({x: ox, y: oy, t0, k: SPOT_SCARE === k ? 'scare' : 'fade', seed: k * 13 + per});
+      SPK.push({x: nx, y: ny, t0: t0 + .6, k: 'arrive'});
+      if (SPOT_SCARE === k) try { sfx('splash'); } catch (e) {}
+    }
+    if (SPOT_SCARE === k) SPOT_SCARE = -1;
+    SPOTS[k][0] = nx; SPOTS[k][1] = ny; SPOT_KEY[k] = key;
+  }
+}
+draw = (old => function(dt){ try { spotTick(); } catch (e) {} return old(dt); })(draw);
+drawSpots = (old => function(t){
+  const r = old(t);
+  try {
+    for (let i = SPK.length - 1; i >= 0; i--) {
+      const e = SPK[i], age = TIMEACC - e.t0;
+      if (age > 1.6) { SPK.splice(i, 1); continue; }
+      if (age < 0) continue;
+      const u = age / 1.6;
+      if (e.k === 'arrive') {
+        for (let q = 0; q < 2; q++) { const v = Math.min(1, u * 1.4 + q * .25); g.strokeStyle = `rgba(230,245,250,${.5 * (1 - v)})`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(e.x, e.y, 30 * (1 - v) + 4, 11 * (1 - v) + 2, 0, 0, Math.PI * 2); g.stroke(); }
+        continue;
+      }
+      // the old ripple spreads out and fades
+      g.strokeStyle = `rgba(230,245,250,${.55 * (1 - u)})`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(e.x, e.y, 10 + u * 46, 4 + u * 16, 0, 0, Math.PI * 2); g.stroke();
+      if (e.k !== 'scare') continue;
+      // the fish dart away from it in every direction
+      for (let f = 0; f < 7; f++) {
+        const a = (f / 7) * Math.PI * 2 + hash2(e.seed, f) * .8, d = 8 + Math.pow(u, .6) * 70, fx = e.x + Math.cos(a) * d, fy = e.y + Math.sin(a) * d * .45;
+        g.save(); g.translate(fx, fy); g.rotate(Math.atan2(Math.sin(a) * .45, Math.cos(a))); g.globalAlpha = .55 * (1 - u);
+        g.fillStyle = '#0d2228'; g.beginPath(); g.ellipse(0, 0, 6, 2.2, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.moveTo(-5, 0); g.lineTo(-9, -2.6); g.lineTo(-9, 2.6); g.closePath(); g.fill();
+        g.restore();
+        if (u < .3) { g.fillStyle = `rgba(230,245,250,${.6 * (1 - u / .3)})`; g.beginPath(); g.arc(fx, fy - 2, 1.4, 0, Math.PI * 2); g.fill(); }
+      }
+    }
+  } catch (e) {}
+  return r;
+})(drawSpots);
+
+// ---------- 5. the luck chip shows the real chance of each rarity where you are, and opens with a tap on phones
+function chanceNow(){
+  if ((typeof DIVE !== 'undefined' && DIVE.on) || (typeof MINE !== 'undefined' && MINE.on)) return null;
+  let area, allowed = null;
+  if (inRiver(P.x)) area = 'river';
+  else {
+    area = P.x > BUOY_X ? 'lagoon_east' : 'lagoon_west';
+    const s = FISH_ST !== 'idle' ? CAST_SP : nearestSpot(90), zone = s >= 0 ? SPOT_Z[s] : Math.min(1, curRod().zone);
+    allowed = TIER_ORDER.filter(k => TZ[k] <= zone);
+  }
+  const list = (POOL[area] || []).filter(f => fishAvailable(f)), L = Math.max(.05, luckTotal(luckParts()));
+  const share = {};
+  for (const f of list) share[f.t] = (share[f.t] || 0) + f.ch;
+  const w = []; let tot = 0;
+  for (const t of TIER_ORDER) { if (!share[t] || (allowed && !allowed.includes(t))) continue; const x = share[t] * (t === 'comum' ? 1 : Math.pow(L, TIERS[t].rank / 3)); w.push([t, x]); tot += x; }
+  return tot ? w.map(([t, x]) => [t, x / tot * 100]) : null;
+}
+const pctTxt = v => v >= 10 ? v.toFixed(1) + '%' : v >= 1 ? v.toFixed(2) + '%' : v >= .01 ? v.toFixed(3) + '%' : '<0.01%';
+luckTip = (old => function(){
+  old();
+  const tip = document.getElementById('lucktip'); if (!tip || tip.hidden) return;
+  try {
+    const c = chanceNow(); if (!c) return;
+    tip.insertAdjacentHTML('beforeend', `<div class="r" style="margin-top:8px"><b>Chance per bite here</b></div>` +
+      c.map(([t, v]) => `<div class="r"><span style="color:${TIERS[t].col}">${TIERS[t].n}</span><span>${pctTxt(v)}</span></div>`).join('') +
+      `<div class="r"><span class="s" style="text-transform:none">${inRiver(P.x) ? 'the river' : 'rod reach and ripple depth count'}</span></div>`);
+  } catch (e) {}
+})(luckTip);
+{
+  const d = document.getElementById('luckhud'), tip = document.getElementById('lucktip');
+  if (d && tip) d.addEventListener('click', e => { e.stopPropagation(); tip.hidden = !tip.hidden; if (!tip.hidden) luckTip(); });
+  addEventListener('pointerdown', e => { if (tip && !tip.hidden && d && !d.contains(e.target)) tip.hidden = true; }, true);
+}
+
+// ---------- 6. favourites are never sold by any "sell all" button (the market one already skipped them)
+$('#panel').addEventListener('click', e => {
+  const t = e.target && e.target.closest && e.target.closest('[data-a]');
+  if (!t || t.disabled || !['sellall', 'sellall2', 'rsellall'].includes(t.dataset.a)) return;
+  const fav = S.inv.filter(it => isFav(it)); if (!fav.length) return;
+  S.inv = S.inv.filter(it => !isFav(it));
+  setTimeout(() => { S.inv.push(...fav); save(); try { renderPanel(); } catch (er) {} }, 0);
+}, true);
+
+// ---------- 7. long press on a hotbar slot: everything about that fish, and a star to lock it
+{
+  const st = document.createElement('style');
+  st.textContent = `#hbcard{position:fixed;z-index:30;min-width:190px;max-width:260px;background:rgba(10,16,18,.96);border:1px solid rgba(196,172,120,.45);border-radius:10px;padding:9px 11px;font:12.5px system-ui;color:#e8dcb8;box-shadow:0 10px 26px rgba(0,0,0,.55);transform:translate(-50%,-100%)}
+#hbcard .t{font:700 14px Georgia,serif;margin-bottom:4px}#hbcard .r{display:flex;justify-content:space-between;gap:10px;margin:2px 0}#hbcard .r span:first-child{color:#9fb7b4}
+#hbcard button{margin-top:7px;width:100%;padding:6px;border-radius:8px}`;
+  document.head.appendChild(st);
+  let lpT = null, card = null;
+  const close = () => { if (card) { card.remove(); card = null; } };
+  function showCard(slotEl, i){
+    close();
+    const s = HB.slots[i]; if (!s || s.rod) return;
+    const it = s.it, T = TIERS[it.t] || TIERS.comum, items = s.items.map(j => S.inv[j]), tot = items.reduce((a, x) => a + (x.val || 0), 0);
+    const heavy = Math.max(...items.map(x => x.kg || 0)), fav = items.some(x => x.fav), muts = typeof mutsOf === 'function' ? mutsOf(it) : [];
+    card = document.createElement('div'); card.id = 'hbcard';
+    card.innerHTML = `<div class="t notr" style="color:${T.col}">${esc(it.n)}</div>
+      <div class="r"><span>Rarity</span><b style="color:${T.col}">${T.n}</b></div>
+      ${muts.length ? `<div class="r"><span>Mutation</span><b>${esc(muts.join(' '))}</b></div>` : ''}
+      <div class="r"><span>How many</span><b>${items.length}</b></div>
+      <div class="r"><span>Heaviest</span><b>${heavy} kg</b></div>
+      <div class="r"><span>Worth</span><b style="color:#c8e89c">C$${fmt(tot)}</b></div>
+      <button data-hbfav="1">${fav ? '★ Unlock' : '☆ Lock (never sold by sell all)'}</button>`;
+    document.body.appendChild(card);
+    const r = slotEl.getBoundingClientRect();
+    card.style.left = Math.round(clamp(r.left + r.width / 2, 110, innerWidth - 110)) + 'px'; card.style.top = Math.round(r.top - 8) + 'px';
+    card.querySelector('[data-hbfav]').addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault();
+      const on = !fav; for (const x of items) x.fav = on; save(); HB.sig = ''; try { hbRender(); } catch (er) {}
+      toast(on ? 'Locked: sell all will skip it.' : 'Unlocked.'); close();
+    });
+  }
+  const hb = document.getElementById('hotbar');
+  if (hb) {
+    hb.addEventListener('pointerdown', e => {
+      const el = e.target.closest && e.target.closest('.hb'); clearTimeout(lpT); if (!el) return;
+      const i = +el.dataset.i; lpT = setTimeout(() => { try { showCard(el, i); vibe(25); } catch (er) {} }, 480);
+    });
+    for (const k of ['pointerup', 'pointercancel', 'pointerleave']) hb.addEventListener(k, () => clearTimeout(lpT));
+  }
+  addEventListener('pointerdown', e => { if (card && !card.contains(e.target)) close(); }, true);
+}
+
+// ---------- 8. a warning when 5 spaces are left in the cargo, and again at the last one
+let CARGO_FREE = null;
+hudUpdate = (old => function(){
+  old();
+  try {
+    if (TITLE_ON || !S) return;
+    const free = cap() - S.inv.length;
+    if (CARGO_FREE != null && free < CARGO_FREE) {
+      if (CARGO_FREE > 5 && free <= 5 && free > 1) { const n = free; setTimeout(() => { try { toast(`Only ${n} spaces left in your cargo.`); vibe([40, 60, 40]); } catch (er) {} }, 1700); }
+      else if (CARGO_FREE > 1 && free === 1) setTimeout(() => { try { toast('Last space in your cargo!'); vibe([60, 60, 60]); } catch (er) {} }, 1700);
+    }
+    CARGO_FREE = free;
+  } catch (e) {}
+})(hudUpdate);
 </script>
 </body>
 </html>
